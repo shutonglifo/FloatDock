@@ -1,5 +1,11 @@
 # FloatDock 更新日志
 
+## 0.7.3 — 2026-12-10 修每次关机弹「应用程序异常 0x80000003」
+
+- 现象：关机时弹 FloatDock.exe 应用程序错误（unknown software exception 0x80000003）。事件日志坐实：12/10 19:41:50 Application Error，异常代码 0x80000003，故障模块就是 FloatDock.exe 自身（偏移 0x73d0e6c），`%APPDATA%\FloatDock` 下也留下了 .dmp。0x80000003 是 Chromium 的断点断言：Windows 强拆窗口时消息循环已经半死，常驻的透明置顶球撞在关机拆窗路径上。
+- 修法：不等 Windows 来杀。`GetSystemMetrics(SM_SHUTTINGDOWN)` 在系统刚发起关机（WM_QUERYENDSESSION 阶段）就非零，此时一切还活着——现成的 40ms 穿透轮询里查这个指标，命中就 `clearInterval → ring.close() → app.quit()` 走和「退出」菜单完全相同的干净退出路径；`before-quit` 里补上清定时器。
+- 验证：koffi 绑定单测（SM_SHUTTINGDOWN=0、SM_CXSCREEN=1920 交叉验证读数）；`native.shuttingDown()` 模块级调用 false ✓；退出路径与 role:'quit' 同路，无新增风险面。SM_SHUTTINGDOWN 无法在不真关机的情况下伪造，**最终确认要看你下一次关机**：升级后关机若仍弹窗，把事件日志时间截给我。
+
 ## 0.7.2 — 2026-11-13 外圈空格占位圆点 · 内圈清空自动从外圈补位
 
 - 占位圆点：外圈只要有一个绑定，其余外圈空格就按 14px 小圆点排在第二圈上（和「一个都没绑」时的内圈占位同一套样式）。布局上外圈从「按已绑数」改为固定 12 位均分，中央整圈实测内 74/外 117 不变（12 位时外圈间距 60.7 ≥ 所需 40）。

@@ -96,6 +96,9 @@ function overBall (dip) {
 }
 
 function pollPassthrough () {
+  // 系统开始关机就趁一切还活着主动退，别等 Windows 强拆窗口——
+  // 拆到一半会撞 Chromium 的关机断言（0x80000003 弹窗）
+  if (native.shuttingDown()) quitForShutdown()
   if (!floatWin || floatWin.isDestroyed() || dragOrigin) return
   const pt = native.cursorPoint()
   // 提权窗口占焦点时读不到指针，保持现状，免得乱切
@@ -110,6 +113,13 @@ function pollPassthrough () {
     hoverOn = over
     floatWin.webContents.send('float:hover', over)
   }
+}
+
+function quitForShutdown () {
+  if (passthroughTimer) clearInterval(passthroughTimer)
+  passthroughTimer = null
+  ring.close()
+  app.quit()
 }
 
 function startPassthrough () {
@@ -590,6 +600,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => { /* 悬浮球关掉后常驻，不退出 */ })
   app.on('before-quit', () => {
+    if (passthroughTimer) { clearInterval(passthroughTimer); passthroughTimer = null }
     for (const doc of docs.values()) doc.allowClose = true
     persistBallPosition()
     globalShortcut.unregisterAll()

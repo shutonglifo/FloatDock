@@ -17,6 +17,7 @@ const HWND_NOTOPMOST = -2
 const SWP_NOSIZE = 0x0001
 const SWP_NOMOVE = 0x0002
 const SWP_NOACTIVATE = 0x0010
+const SM_SHUTTINGDOWN = 0x2008
 
 const api = {
   available: false,
@@ -45,6 +46,7 @@ try {
   api.GetWindowTextLengthW = user32.func('int GetWindowTextLengthW(int64 hwnd)')
   api.GetWindowTextW = user32.func('int GetWindowTextW(int64 hwnd, void *buf, int maxChars)')
   api.IsIconic = user32.func('bool IsIconic(int64 hwnd)')
+  api.GetSystemMetrics = user32.func('int GetSystemMetrics(int index)')
 
   dwmapi = koffi.load('dwmapi.dll')
   api.DwmGetWindowAttribute = dwmapi.func('long DwmGetWindowAttribute(int64 hwnd, uint attr, void *value, uint size)')
@@ -63,6 +65,13 @@ function cursorPoint () {
 function isButtonDown () {
   if (!api.available) return false
   return (api.GetAsyncKeyState(VK_LBUTTON) & 0x8000) !== 0
+}
+
+// SM_SHUTTINGDOWN：系统开始关机/注销就非零，此时窗口和消息循环还都活着，
+// 是主动干净退出的唯一窗口期，等 Windows 来拆就要吃 Chromium 的关机断言
+function shuttingDown () {
+  if (!api.available) return false
+  return api.GetSystemMetrics(SM_SHUTTINGDOWN) !== 0
 }
 
 // 指针下的顶层窗口；返回 null 表示桌面/自己/取不到
@@ -125,6 +134,7 @@ module.exports = {
   api,
   cursorPoint,
   isButtonDown,
+  shuttingDown,
   rootWindowUnder,
   isTopmost,
   setTopmost,
